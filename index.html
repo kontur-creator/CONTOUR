@@ -1,0 +1,1109 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+    <meta charset="utf-8">
+    <title>Контур: захват территории</title>
+    <meta name="claude:search"
+        content="Браузерная игра Контур в жанре захвата территории, похожая на paper.io. Игрок рисует след, замыкает его и расширяет свою зону, соревнуясь с ботами. Неоновая арена, управление клавишами или джойстиком.">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&display=swap" rel="stylesheet">
+    <style>
+        html,
+        body {
+            margin: 0;
+            height: 100%;
+            overflow: hidden;
+            background: #141033;
+            color: #f2efff;
+            font: 15px system-ui, sans-serif;
+            touch-action: none;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%
+        }
+
+        .hud {
+            position: fixed;
+            top: calc(8px + env(safe-area-inset-top, 0px));
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            pointer-events: none;
+            text-shadow: 0 1px 4px #000
+        }
+
+        #top {
+            text-align: right
+        }
+
+        button,
+        input {
+            font: inherit;
+            color: inherit;
+            border: 1px solid #6a5fb5;
+            border-radius: 10px;
+            background: #28205c;
+            padding: 10px 14px
+        }
+
+        button {
+            cursor: pointer;
+            pointer-events: auto
+        }
+
+        button.on {
+            background: #f2efff;
+            color: #141033
+        }
+
+        .screen {
+            position: fixed;
+            inset: 0;
+            display: none;
+            overflow: auto;
+            background: #141033d9;
+            touch-action: pan-y
+        }
+
+        .box {
+            margin: auto;
+            width: min(360px, 90vw);
+            padding: 24px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            text-align: center
+        }
+
+        .screen.show {
+            display: flex
+        }
+
+        h1 {
+            font: 800 44px Unbounded, system-ui, sans-serif;
+            margin: 0
+        }
+
+        .row {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            flex-wrap: wrap
+        }
+
+        .c {
+            width: 38px;
+            height: 38px;
+            padding: 0
+        }
+
+        .c.on {
+            outline: 3px solid #fff
+        }
+
+        [hidden] {
+            display: none !important
+        }
+
+        #ab {
+            position: fixed;
+            display: flex;
+            flex-direction: column;
+            gap: 14px
+        }
+
+        #ab button {
+            width: 76px;
+            height: 76px;
+            border-radius: 50%;
+            padding: 4px;
+            background: #28205ccc;
+            touch-action: none
+        }
+
+        .hud {
+            align-items: flex-start;
+            font-size: 13px
+        }
+
+        #stat,
+        #top {
+            pointer-events: auto;
+            cursor: pointer;
+            background: #141033b0;
+            border-radius: 8px;
+            padding: 5px 8px;
+            max-height: 55vh;
+            overflow: auto;
+            touch-action: pan-y;
+            max-width: 42vw
+        }
+
+        #pb {
+            padding: 6px 10px
+        }
+
+        #cfg,
+        #quests {
+            z-index: 5
+        }
+
+        #cfg .box {
+            gap: 8px;
+            width: min(340px, 86vw)
+        }
+
+        #cfg label {
+            display: block;
+            text-align: left
+        }
+
+        #cfg input {
+            width: 100%;
+            box-sizing: border-box
+        }
+
+        #ab button {
+            position: fixed
+        }
+
+        #toast {
+            position: fixed;
+            top: 64px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: #ffd23f;
+            pointer-events: none;
+            text-shadow: 0 1px 4px #000
+        }
+
+        #cfg,
+        #shop {
+            background: #141033;
+            z-index: 5
+        }
+
+        #pv {
+            align-self: center;
+            border: 2px solid #6a5fb5;
+            border-radius: 8px
+        }
+
+        small {
+            opacity: .75
+        }
+
+        #edit {
+            position: fixed;
+            inset: 60px 8px 8px;
+            border: 2px dashed #ffd23f;
+            z-index: 6;
+            background: #141033ee;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            text-align: center
+        }
+
+        #ab.edit {
+            z-index: 7
+        }
+
+        #ab.edit button {
+            outline: 2px solid #ffd23f
+        }
+
+        #sg {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px
+        }
+
+        .card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            animation: pop .25s
+        }
+
+        .card canvas {
+            position: static;
+            width: 96px;
+            height: 96px
+        }
+
+        .card.big {
+            grid-column: 1/-1
+        }
+
+        #pv {
+            position: static
+        }
+
+        @keyframes pop {
+            from {
+                transform: scale(.9);
+                opacity: 0
+            }
+        }
+
+        [data-theme=light] body {
+            background: #e6e8f2;
+            color: #1d1940
+        }
+
+        [data-theme=light] button,
+        [data-theme=light] input {
+            background: #fff;
+            border-color: #b9bcd6
+        }
+
+        [data-theme=light] button.on {
+            background: #4a3fb0;
+            color: #fff
+        }
+
+        [data-theme=light] :is(#menu, #cfg, #shop, #edit) {
+            background: #eceef6
+        }
+
+        [data-theme=light] :is(#end, #info, #quests) {
+            background: #eceef6ee
+        }
+
+        [data-theme=light] .hud {
+            text-shadow: none
+        }
+
+        [data-theme=light] :is(#stat, #top) {
+            background: #fffd
+        }
+
+        [data-theme=light] #top span {
+            filter: brightness(.55)
+        }
+
+        [data-theme=light] #toast {
+            color: #8a5a00;
+            text-shadow: none
+        }
+
+        #item {
+            background: #141033;
+            z-index: 6
+        }
+
+        #prof {
+            background: #141033;
+            z-index: 5
+        }
+
+        #sg>:not(.card) {
+            grid-column: 1/-1
+        }
+
+        #ic {
+            position: static;
+            width: 280px;
+            height: 180px;
+            align-self: center;
+            border: 1px solid #6a5fb5;
+            border-radius: 12px
+        }
+
+        .st {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #6a5fb544
+        }
+
+        input[type=range] {
+            accent-color: #7b6cf0
+        }
+
+        [data-theme=light] :is(#item, #prof) {
+            background: #eceef6
+        }
+
+        [data-theme=light] #ab button {
+            background: #fffd;
+            border: 2px solid #4a3fb0
+        }
+
+        [data-theme=light] .c.on {
+            outline-color: #1d1940
+        }
+
+        [data-theme=light] .rar {
+            filter: brightness(.6)
+        }
+
+        [data-theme=light] input[type=range] {
+            accent-color: #4a3fb0;
+            border: 0;
+            background: transparent
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="cv"></canvas>
+    <div class="hud" hidden id="hud">
+        <div id="stat"></div><button id="pb" aria-label="Пауза">❚❚</button>
+        <div id="top"></div>
+    </div>
+    <div id="ab" hidden><button id="b1">Рывок</button><button id="b2">Щит</button></div>
+    <div class="screen show" id="menu">
+        <div class="box">
+            <h1>Контур</h1>
+            <input id="name" maxlength="14" placeholder="Ваше имя">
+            <div class="row" id="colors"></div>
+            <div class="row" id="modes"></div>
+            <div>Сложность ботов</div>
+            <div class="row" id="levels"></div>
+            <button class="on" id="play">Играть</button>
+            <button id="snd"></button>
+            <div class="row"><button id="gear">⚙️ Настройки</button><button id="shopb">🛒 Магазин</button><button
+                    id="profb">👤 Профиль и награда</button><button id="qb">🏆 Задания</button></div>
+            <div>Телефон: поставьте палец в любом месте. Компьютер: пробел — рывок, E — щит, стрелки, WASD или мышь с
+                зажатой кнопкой, пауза Esc.</div>
+            <div id="rec"></div>
+        </div>
+    </div>
+    <div class="screen" id="info">
+        <div class="box">
+            <h2 id="it"></h2>
+            <div id="id"></div><button class="on" id="iok">Выбрать</button><button id="ino">Назад</button>
+        </div>
+    </div>
+    <div class="screen" id="cfg">
+        <div class="box" id="cf"></div>
+    </div>
+    <div class="screen" id="quests">
+        <div class="box">
+            <div id="ql"></div><button class="on" id="qx">Закрыть</button>
+        </div>
+    </div>
+    <div id="toast"></div>
+    <div class="screen" id="item">
+        <div class="box" id="ib"></div>
+    </div>
+    <div class="screen" id="prof">
+        <div class="box">
+            <div id="pl"></div><button class="on" id="gift">Забрать награду</button><button id="px">Закрыть</button>
+        </div>
+    </div>
+    <div class="screen" id="shop">
+        <div class="box" id="sb"></div>
+    </div>
+    <div id="edit" hidden>
+        <div>Перетащите кнопки D и S внутри рамки</div><button id="ex" class="on">Готово</button>
+    </div>
+    <div class="screen" id="end">
+        <div class="box">
+            <h2 id="et"></h2>
+            <div id="es"></div>
+            <button class="on" id="again">Играть ещё</button><button id="resume">Продолжить</button><button
+                id="gear2">⚙️ Управление</button><button id="back">В меню</button>
+        </div>
+    </div>
+    <script>
+        const N = 200, SPEED = 17, D = [[1, 0], [0, 1], [-1, 0], [0, -1]], $ = id => document.getElementById(id);
+        const COL = ['#ff4f81', '#30e0d0', '#ffd23f', '#8f7bff', '#5ee06a', '#ff8a3d', '#3fa9ff', '#e65cff', '#c6f04a', '#ff5c5c', '#4df0a0', '#ffa8d8', '#7ad7ff', '#d9a066', '#b0b8ff', '#ff77ff', '#99e6b3'];
+        const NAMES = 'Лис,Комета,Барс,Вихрь,Сова,Тайфун,Рысь,Искра,Кит,Гром,Ёж,Пиксель,Сокол,Мята,Волк,Неон,Дракоша,Пельмень,Ниндзя,Кактус,Шторм,Бобр,Феникс,Манго,Айсберг,Турбо,Зефир,Ястреб,Квант,Пончик,Тигр,Метеор,Енот,Вулкан,Космонавт,Ирбис,Арбуз,Молния,Панда,Самурай,Azamat,Дилшод,Фаррух,Малика,Тимур,Алина,Рустам,Нигора,Max,Leo,Shadow,Pixel,Nova,Ghost,Rocket,Blaze,Zed,Kira,Orion,Viper,Echo,Storm,Mango,Yuki,Ninja,Comet,Bolt,Sunny,Frost,Atlas,Luna,Drift'.split(',');
+        const dk = c => '#' + [1, 3, 5].map((i, n) => Math.round(parseInt(c.slice(i, i + 2), 16) * .46 + (L ? [240, 240, 250] : [30, 24, 70])[n] * .5).toString(16).padStart(2, '0')).join('');
+        let tex;
+        let seams = [], full = false, big = false, mini = [0, 0, 0], hudT = 0;
+        const coarse = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+        const MODES = {
+            classic: ['Классика', 13, 0, 'Вы против 13 ботов. Побеждённые боты возрождаются, а ваше поражение завершает матч. Для победы захватите больше 80% арены.'],
+            quick: ['90 секунд', 11, 90, 'Короткий матч против 11 ботов. Побеждает тот, у кого через 90 секунд самая большая территория, или кто раньше захватит больше 80%.'],
+            team: ['Командный', 59, 0, '6 команд по 10 участников, вы в одной из них. Территория общая, союзники друг друга не срезают, все возрождаются на своей земле. Побеждает команда, захватившая больше 80%.']
+        };
+        const LEVELS = ['Лёгкий', 'Средний', 'Сложный', 'Эксперт'], LV = [[.35, 14, .45], [.2, 22, .25], [.13, 32, .12], [.09, 42, .06]];
+        const TEAMS = ['Ваша команда', 'Бирюза', 'Янтарь', 'Фиалки', 'Мята', 'Огонь'];
+        const labels = new Int32Array(40000); let L = false, INK = '#fff'; let TC = [], teams = false, tOut = 0, pending = null, need = false, fade = 0, jp = { x: 0, y: 0, dx: 0, dy: 0 };
+        let save = { name: '', color: 0, mode: 'classic', sound: true, rec: [], level: 1, ctl: 'joy', size: 70, sens: 5, alpha: 60, vib: true, dead: 25, smooth: 6, follow: true, alpha2: 80, vis: true, ring: false, mouse: true, dside: 'right', dh: 35, sside: 'right', sh: 50, bsize: 72, balpha: 80, theme: 'auto', mpos: 'br', msize: 150, mtap: true, p1: null, p2: null };
+        const DEF = { ...save };
+        try { Object.assign(save, JSON.parse(localStorage.getItem('kontur'))) } catch (e) { }
+        if (!MODES[save.mode]) save.mode = 'classic';
+        if (!Number.isInteger(save.level) || save.level < 0 || save.level >= LEVELS.length) save.level = 1;
+        if (!Number.isInteger(save.color) || save.color < 0 || save.color >= COL.length) save.color = 0;
+        const store = () => { try { localStorage.setItem('kontur', JSON.stringify(save)) } catch (e) { } };
+        const own = new Uint8Array(N * N), trail = new Uint8Array(N * N), seen = new Uint8Array((N + 2) ** 2), age = new Float32Array(N * N);
+        let dirty = true, shapes = [];
+        let P = [], me, parts = [], state = 'menu', time = 0, cam = { x: N / 2, y: N / 2 }, ac;
+        const inB = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+
+        function beep(f, d, type = 'sine') {
+            if (!save.sound) return;
+            ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+            const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+            o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.8, t + d);
+            g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+            o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+        }
+        function burst(x, y, c, n) { for (let i = 0; i < n && parts.length < 250; i++)parts.push({ x, y, vx: (Math.random() - .5) * 9, vy: (Math.random() - .5) * 9, l: 1, c }) }
+
+        function spawn(p) {
+            let x, y, k = 0, ok;
+            if (teams) {
+                if (!p.area) { p.wait = 99; return }
+                do { x = Math.random() * N | 0; y = Math.random() * N | 0 } while (own[y * N + x] !== p.team && ++k < 3000);
+                if (k >= 3000) { p.wait = 1; return }
+                born(p, x, y); return
+            }
+            const disc = f => { for (let j = -5; j <= 5; j++)for (let i = -5; i <= 5; i++)if (i * i + j * j <= 28) f((y + j) * N + x + i) };
+            do {
+                x = 10 + Math.random() * (N - 20) | 0; y = 10 + Math.random() * (N - 20) | 0;
+                ok = P.every(q => q === p || !q.alive || Math.hypot(q.x - x, q.y - y) > 28);
+                disc(c => { if (own[c] || trail[c]) ok = false })
+            } while (!ok && ++k < 300);
+            if (!ok && p !== me) { p.wait = 2; return }
+            disc(c => own[c] = p.team);
+            born(p, x, y); count();
+        }
+        function born(p, x, y) {
+            const a = Math.random() * 6.28;
+            Object.assign(p, { x: x + .5, y: y + .5, cx: x, cy: y, a, aim: a, head: a, turn: 1, wait: 0, dist: 0, trail: [], pts: [], alive: true, last: 0, chase: 0, lastK: -1, dash: 0, shield: 0, cd1: 0, cd2: 0 });
+        }
+        function count() { dirty = true; const a = new Array(80).fill(0); for (const v of own) a[v]++; P.forEach(p => p.area = a[p.team]) }
+        const pct = p => (p.area / (N * N) * 100).toFixed(1);
+
+        function kill(p, by, why) {
+            if (!p || !p.alive || (by && by !== p && p.shield > 0 && p.area)) return false;
+            // Смерть фиксируется немедленно: повторные столкновения в том же кадре
+            // не должны повторно менять территорию и статистику.
+            p.alive = false; p.wait = 3;
+            const heir = !teams && by && by !== p && by.alive ? by.team : 0;
+            if (heir) {
+                const t = find(by, c => own[c] === p.team, N);
+                if (t >= 0) { const tx = t % N, ty = t / N | 0, n = Math.ceil(Math.hypot(tx - by.x, ty - by.y)) + 1; for (let i = 0; i <= n; i++)paint(by.x + (tx - by.x) * i / n | 0, by.y + (ty - by.y) * i / n | 0, heir) }
+            }
+            for (let c = 0; c < N * N; c++) { if (!teams && own[c] === p.team) own[c] = heir; if (trail[c] === p.id) { trail[c] = 0; if (heir) paint(c % N, c / N | 0, heir) } }
+            if (heir) paint(p.cx, p.cy, heir);
+            p.trail = []; p.pts = []; burst(p.x, p.y, by === me && p !== me && Economy.active('kill')?.c[0] || p.color, 40);
+            if (by && by !== p) { by.kills++; if (by === me) { beep(300, .25, 'square'); ev('k') } }
+            if (p === me && !teams) pending = pending || (why || (by === p ? 'Вы пересекли свой след' : by ? 'Вас победил ' + by.name : 'Ваша территория захвачена'));
+            count(); need = true;
+            return true;
+        }
+        function paint(x, y, id) { for (let j = -1; j < 2; j++)for (let i = -1; i < 2; i++)if (inB(x + i, y + j)) own[(y + j) * N + x + i] = id }
+        // у каждого остаётся только та часть, с которой он связан
+        function prune() {
+            // В командном режиме отдельные острова — законная часть общей территории.
+            // Не удаляем их только из-за того, что они не соединены с крупнейшей областью.
+            if (teams) { holes(); count(); return; }
+
+            const done = new Set();
+            for (const p of P) {
+                const id = p.team;
+                if (done.has(id) || !p.alive) continue;
+                done.add(id);
+                const lab = labels.fill(0), size = [0];
+                const mine = c => own[c] === id || (trail[c] && P[trail[c] - 1]?.team === id);
+                for (let start = 0; start < N * N; start++) {
+                    if (lab[start] || !mine(start)) continue;
+                    const n = size.length, q = [start]; size.push(0); lab[start] = n;
+                    while (q.length) {
+                        const c = q.pop(), x = c % N, y = c / N | 0;
+                        if (own[c] === id) size[n]++;
+                        for (const [dx, dy] of D) {
+                            const a = x + dx, b = y + dy, m = b * N + a;
+                            if (inB(a, b) && !lab[m] && mine(m)) { lab[m] = n; q.push(m) }
+                        }
+                    }
+                }
+                const current = inB(p.cx, p.cy) ? lab[p.cy * N + p.cx] : 0;
+                const firstTrail = p.trail.length ? lab[p.trail[0]] : 0;
+                const keep = current || firstTrail || size.indexOf(Math.max(...size));
+                for (let c = 0; c < N * N; c++) {
+                    if (own[c] === id && lab[c] !== keep) own[c] = 0;
+                }
+            }
+            holes(); count();
+        }
+        // Заполняем только полностью замкнутые пустые компоненты,
+        // граница которых касается ровно одной команды/территории.
+        function holes() {
+            const visited = new Uint8Array(N * N);
+            for (let start = 0; start < N * N; start++) {
+                if (visited[start] || own[start]) continue;
+                const q = [start], near = new Map();
+                let touchesEdge = false;
+                visited[start] = 1;
+                for (let h = 0; h < q.length; h++) {
+                    const c = q[h], x = c % N, y = c / N | 0;
+                    if (x === 0 || y === 0 || x === N - 1 || y === N - 1) touchesEdge = true;
+                    for (const [dx, dy] of D) {
+                        const a = x + dx, b = y + dy;
+                        if (!inB(a, b)) { touchesEdge = true; continue; }
+                        const m = b * N + a;
+                        if (own[m]) near.set(own[m], (near.get(own[m]) || 0) + 1);
+                        else if (!visited[m]) { visited[m] = 1; q.push(m); }
+                    }
+                }
+                // Любая замкнутая пустая область внутри одной территории является дырой.
+                // Размер не ограничиваем: большие пропуски тоже должны закрываться.
+                if (!touchesEdge && near.size === 1) {
+                    const who = near.keys().next().value;
+                    for (const c of q) if (!trail[c]) own[c] = who;
+                }
+            }
+        }
+        function capture(p) {
+            const fresh = new Uint8Array(N * N);
+            for (const c of p.trail) { own[c] = p.team; if (trail[c] === p.id) trail[c] = 0 }
+            p.trail = []; p.pts = [];
+            // Exterior flood fill uses the same 4-neighbour topology as the
+            // territory grid. The trail is rasterized orthogonally in enter().
+            const W = N + 2, q = [0]; seen.fill(0); seen[0] = 1;
+            for (let h = 0; h < q.length; h++) {
+                const c = q[h], x = c % W, y = c / W | 0;
+                for (const [dx, dy] of D) {
+                    const a = x + dx, b = y + dy;
+                    if (a < 0 || b < 0 || a >= W || b >= W) continue;
+                    const n = b * W + a;
+                    if (seen[n] || (inB(a - 1, b - 1) && own[(b - 1) * N + a - 1] === p.team)) continue;
+                    seen[n] = 1; q.push(n);
+                }
+            }
+            let got = 0;
+            for (let y = 0; y < N; y++)for (let x = 0; x < N; x++) {
+                const c = y * N + x;
+                if (own[c] !== p.team && !seen[(y + 1) * W + x + 1]) { own[c] = p.team; fresh[c] = 1; if (got++ % 40 === 0) burst(x, y, p.color, 2) }
+            }
+            holes();
+            count();
+            P.forEach(q => { if (q.team !== p.team && q.alive && (!q.area || fresh[q.cy * N + q.cx])) kill(q, p) });
+            need = true; tOut = 0;
+            if (p === me) { beep(440, .2); ev('c'); ev('pct', me.area / (N * N) * 100, true) }
+        }
+        function find(p, test, max) {
+            const x = p.x | 0, y = p.y | 0, at = (a, b) => a >= 0 && b >= 0 && a < N && b < N && test(b * N + a);
+            for (let r = 1; r <= max; r++)for (let i = -r; i <= r; i++) {
+                if (at(x + i, y - r)) return (y - r) * N + x + i; if (at(x + i, y + r)) return (y + r) * N + x + i;
+                if (at(x - r, y + i)) return (y + i) * N + x - r; if (at(x + r, y + i)) return (y + i) * N + x + r
+            }
+            return -1;
+        }
+        const toward = (p, c) => Math.atan2((c / N | 0) + .5 - p.y, c % N + .5 - p.x);
+        const far = (p, c) => Math.hypot(c % N - p.x, (c / N | 0) - p.y);
+        const clear = (p, a) => { for (let i = 2; i < 12; i += 1) { const x = p.x + Math.cos(a) * i | 0, y = p.y + Math.sin(a) * i | 0; if (x < 3 || y < 3 || x >= N - 3 || y >= N - 3 || (trail[y * N + x] === p.id && p.dist - age[y * N + x] > 4)) return false } return true };
+        // типы: 0 агрессор, 1 захватчик, 2 осторожный, 3 тактик
+        function think(p) {
+            const [dt, V, err] = LV[save.level], T = p.type, len = p.trail.length;
+            const foes = P.filter(q => q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.y - p.y) < V);
+            let threat = 999, home = -1, back = 0, target = -1, aim;
+            if (len) {
+                for (const q of foes) for (let i = 0; i < len; i += 5)threat = Math.min(threat, far(q, p.trail[i]));
+                if (Math.random() < err) threat = 999;
+                home = find(p, c => own[c] === p.team, 120); if (home >= 0) back = far(p, home);
+            }
+            const limit = [70, 150, 40, 90][T] * (p.area < 900 ? .7 : 1);
+            if (home >= 0 && (len > limit || threat < back * [.7, .8, 1.6, 1.1][T] + 4 || (T > 1 && foes.length > 2))) { p.wait = 0; aim = toward(p, home) }
+            else {
+                if (foes.length && len < limit * .7) {
+                    target = find(p, c => { const v = trail[c]; return v && v !== p.last && P[v - 1].team !== p.team }, V * [1.2, .3, .25, 1][T] | 0);
+                    if (target >= 0 && T === 3 && far(p, target) >= threat) target = -1;
+                }
+                if (target >= 0) { aim = toward(p, target); if ((p.chase += dt) > 2.5) { p.last = trail[target]; p.chase = 0 } }
+                else {
+                    if (!len && (p.wait -= dt) <= 0) {
+                        let best = -1e9, bk = 0;
+                        for (let k = 0; k < 8; k++) {
+                            const a = k * .785; let s = Math.random() * (5 + err * 90) - (k === p.lastK ? 15 : 0);
+                            for (let i = 4; i < 50; i += 3) { const x = p.x + Math.cos(a) * i | 0, y = p.y + Math.sin(a) * i | 0; if (!inB(x, y)) { s -= 3; continue } const o = own[y * N + x]; if (o !== p.team) s += o ? [1.5, 2, .6, 2][T] : 1 }
+                            for (const q of foes) if (Math.cos(Math.atan2(q.y - p.y, q.x - p.x) - a) > .7) s += [4, -3, -12, -7][T];
+                            if (s > best) { best = s; bk = k }
+                        }
+                        p.head = bk * .785; p.lastK = bk; p.turn = Math.random() < .5 ? 1 : -1; p.wait = 2;
+                    }
+                    const L = [18, 32, 10, 22][T];
+                    aim = p.head + p.turn * Math.min(2.6, Math.max(0, len - L) / L * 2.6);
+                }
+            }
+            if (Math.random() > err * .3) for (let i = 1; i < 12 && !clear(p, aim); i++)aim += (i % 2 ? i : -i) * .5;
+            p.aim = aim;
+        }
+        function enter(p, x, y) {
+            // Never skip grid cells when the simulation step crosses a cell
+            // boundary. Build an orthogonal (4-connected) trail, not a diagonal
+            // jump that can leave a one-cell opening in the capture contour.
+            const step = (nx, ny) => {
+                p.cx = nx; p.cy = ny;
+                const c = ny * N + nx;
+                if (trail[c] && trail[c] !== p.id) {
+                    const o = P[trail[c] - 1];
+                    if (o && o.team !== p.team) kill(o, p);
+                } else if (trail[c] === p.id && p.dist - age[c] > 4) kill(p, p);
+                if (!p.alive) return false;
+                if (own[c] === p.team) {
+                    if (p.trail.length) capture(p);
+                } else if (!trail[c]) {
+                    trail[c] = p.id; age[c] = p.dist; p.trail.push(c);
+                } else if (trail[c] === p.id && p.trail[p.trail.length - 1] !== c) {
+                    p.trail.push(c);
+                }
+                return p.alive;
+            };
+            const sx = Math.sign(x - p.cx);
+            while (p.cx !== x) if (!step(p.cx + sx, p.cy)) return;
+            const sy = Math.sign(y - p.cy);
+            while (p.cy !== y) if (!step(p.cx, p.cy + sy)) return;
+        }
+        function move(p, dt) {
+            if (p !== me && (p.tick = (p.tick || 0) - dt) <= 0) { p.tick = LV[save.level][0] * (teams ? 1.5 : 1); think(p) }
+            const diff = Math.atan2(Math.sin(p.aim - p.a), Math.cos(p.aim - p.a)), max = (p === me ? 22 - save.smooth * 1.4 : 5) * dt;
+            p.a += Math.max(-max, Math.min(max, diff));
+            p.dash -= dt; p.shield -= dt; p.cd1 -= dt; p.cd2 -= dt;
+            const wall = ((p.x < 1.5 || p.x > N - 1.5) && Math.abs(Math.sin(p.a)) > .9) || ((p.y < 1.5 || p.y > N - 1.5) && Math.abs(Math.cos(p.a)) > .9);
+            for (let left = SPEED * dt * (p.dash > 0 ? 1.8 : wall ? 1.5 : 1); left > 0 && p.alive && state === 'play'; left -= .25) {
+                const s = Math.min(.25, left); p.dist += s;
+                p.x += Math.cos(p.a) * s; p.y += Math.sin(p.a) * s;
+                const hx = p.x < .3 || p.x > N - .3, hy = p.y < .3 || p.y > N - .3;
+                if (hx || hy) {
+                    if ((hx && Math.abs(Math.cos(p.a)) > .7) || (hy && Math.abs(Math.sin(p.a)) > .7)) { kill(p, null, 'Вы врезались в границу'); return }
+                    p.x = Math.max(.3, Math.min(N - .3, p.x)); p.y = Math.max(.3, Math.min(N - .3, p.y));
+                    p.a = p.aim = hx ? (Math.sin(p.a) > 0 ? 1.5708 : -1.5708) : (Math.cos(p.a) > 0 ? 0 : 3.14159);
+                }
+                const x = p.x | 0, y = p.y | 0;
+                if (x === p.cx && y === p.cy) continue;
+                if (x !== p.cx && y !== p.cy) enter(p, x, p.cy);
+                if (p.alive) enter(p, x, y);
+                if (!p.alive) return;
+                const l = p.pts[p.pts.length - 1];
+                if (!p.trail.length) p.pts = [];
+                else if (!l || Math.hypot(p.x - l[0], p.y - l[1]) > .8) p.pts.push([p.x, p.y]);
+            }
+            for (const q of P) if (p.alive && q.alive && q.team !== p.team && Math.hypot(q.x - p.x, q.y - p.y) < 1.8) {
+                const home = r => own[(r.y | 0) * N + (r.x | 0)] === r.team;
+                const loser = home(p) && !home(q) ? q : home(q) && !home(p) ? p : p.trail.length > q.trail.length ? p : q;
+                kill(loser, loser === p ? q : p)
+            }
+        }
+        function start() {
+            pending = null;
+            save.name = $('name').value.trim(); store();
+            own.fill(0); trail.fill(0); parts = []; time = 0;
+            const [, bots] = MODES[save.mode], cols = COL.filter((c, i) => i !== save.color);
+            teams = save.mode === 'team'; P = []; NAMES.sort(() => Math.random() - .5); big = full = false;
+            const order = [0, 1, 2, 3].sort(() => Math.random() - .5);
+            for (let i = 0; i <= bots; i++) {
+                const team = teams ? (i / 10 | 0) + 1 : i + 1, color = team === 1 ? COL[save.color] : cols[team - 2]; TC[team - 1] = color;
+                const botSkins = ITEMS.filter(it => it.cat === 'skin');
+                const botSkin = i ? botSkins[(i * 7 + team * 3) % botSkins.length] : null;
+                P.push({ id: i + 1, team, type: order[i % 4], name: i ? NAMES[i - 1] : save.name || 'Вы', color, skin: botSkin, kills: 0, best: 0, area: 0, alive: false });
+            }
+            TC.length = teams ? 6 : P.length; me = P[0];
+            if (teams) {
+                for (let t = 0; t < 6; t++) { const cx = N * (t % 3 * 2 + 1) / 6 | 0, cy = N * ((t / 3 | 0) * 2 + 1) / 4 | 0; for (let y = -20; y <= 20; y++)for (let x = -20; x <= 20; x++)if (x * x + y * y <= 400) own[(cy + y) * N + cx + x] = t + 1 }
+                count();
+            }
+            P.forEach(spawn); cam = { x: me.x, y: me.y };
+            state = 'play'; show();
+        }
+        function show() {
+            $('menu').classList.toggle('show', state === 'menu');
+            $('end').classList.toggle('show', state === 'end' || state === 'pause');
+            $('hud').hidden = state === 'menu';
+            $('resume').hidden = state !== 'pause'; $('again').hidden = state === 'pause'; place();
+        }
+        function place() {
+            const open = editing || $('cfg').classList.contains('show'); $('ab').hidden = state !== 'play' && !open;
+            const z = save.bsize, H = innerHeight, used = {};
+            [['b1', save.dside, save.dh], ['b2', save.sside, save.sh]].forEach(([id, side, h]) => {
+                const low = save.mpos === (side === 'right' ? 'br' : 'bl') ? Math.min(save.msize, innerWidth * .5, H * .75) + 26 : (save.ctl === 'fixed' || save.ctl === 'keys' ? save.size * 2 + 36 : 14);
+                let y = Math.max(low, H * h / 100), x = 12; const top = H - z - 62;
+                y = Math.min(y, top); const u = used[side];
+                if (u !== undefined && Math.abs(u - y) < z + 8) { if (u + z + 8 <= top) y = u + z + 8; else if (u - z - 8 >= low) y = u - z - 8; else x = z + 22 }
+                used[side] = y;
+                Object.assign($(id).style, { width: z + 'px', height: z + 'px', opacity: save.balpha / 100, bottom: y + 'px', left: side === 'left' ? x + 'px' : 'auto', right: side === 'right' ? x + 'px' : 'auto' });
+            });
+            ['p1', 'p2'].forEach((k, i) => {
+                const p = save[k]; if (!p) return; const c = (v, a, b) => Math.max(a, Math.min(b, v));
+                Object.assign($('b' + (i + 1)).style, { bottom: 'auto', right: 'auto', left: c(p[0] * innerWidth - z / 2, 8, innerWidth - z - 8) + 'px', top: c(p[1] * H - z / 2, 60, H - z - 8) + 'px' })
+            });
+        }
+        const sides = () => [...new Map(P.filter(p => p.area).map(p => [p.team, p])).values()].sort((a, b) => b.area - a.area);
+        const rank = () => 1 + sides().filter(p => p.area > me.area).length;
+        const clock = s => (s / 60 | 0) + ':' + String(s % 60 | 0).padStart(2, '0');
+        function finish(win, why) {
+            if (state !== 'play') return;
+            state = 'end'; count();
+            const list = sides(), place = me.area ? rank() : list.length + 1;
+            const tie = win && list.filter(p => p.area === me.area).length > 1;
+            beep(win ? 600 : 150, .6, 'triangle');
+            const r = { p: +Math.max(me.best, me.area / (N * N) * 100).toFixed(1), k: me.kills, m: MODES[save.mode][0] };
+            const h = save.prog || (save.prog = { matches: 0, wins: 0, kills: 0, history: [], claimed: {} });
+            h.matches++; h.wins += win && !tie ? 1 : 0; h.kills += me.kills; h.history = [{ ...r, place, win: win && !tie, at: Date.now() }, ...h.history].slice(0, 30);
+            ev('m'); if (win && !tie) ev('w'); const got = reward(win && !tie); { const p = Economy.data(); p.best = Math.max(p.best, r.p); if (tie) p.ties = (p.ties || 0) + 1; store() }
+            save.rec = [...save.rec, r].sort((a, b) => b.p - a.p).slice(0, 5); store();
+            $('et').textContent = tie ? 'Ничья' : win ? 'Победа' : 'Поражение';
+            const lead = list[0];
+            $('es').innerHTML = `${why}${!win && lead ? '<br>Лидер: ' + (teams ? TEAMS[lead.team - 1] : lead.name) : ''}<br>${teams ? 'Место команды' : 'Ваше место'}: ${place}<br>Территория в конце: ${pct(me)}%<br>Лучшая за матч: ${r.p}%<br>Вы уничтожили: ${r.k}<br>Время: ${clock(time)}<br>Награда: 🪙 ${got}`;
+            show();
+        }
+        function hud() {
+            const alive = P.filter(p => p.alive), lim = MODES[save.mode][2], list = sides();
+            $('stat').innerHTML = `<b>${pct(me)}%</b> · ⚔ ${me.kills} · ${clock(lim ? Math.max(0, lim - time) : time)}` + (save.slim ? '' : `<br>#${rank()} · в игре ${alive.length}/${P.length}`);
+            $('top').innerHTML = save.slim ? '☰' : list.slice(0, full ? 99 : innerWidth < 500 ? 3 : 5).map((p, i) => `<span style="color:${p.color}">${i + 1}. ${teams ? TEAMS[p.team - 1] : p.name.replace(/</g, '&lt;')} ${pct(p)}%</span>`).join('<br>') + (list.length > (innerWidth < 500 ? 3 : 5) ? `<br>${full ? 'свернуть' : 'весь рейтинг'}` : '');
+        }
+        $('stat').onpointerdown = () => { save.slim = !save.slim; store(); hud() };
+        $('top').onpointerdown = () => { if (save.slim) save.slim = false; else full = !full; hud() };
+        function update(dt) {
+            time += dt;
+            for (const p of P) {
+                if (!p.alive) { if ((teams || p !== me) && (p.wait -= dt) <= 0) spawn(p); continue }
+                move(p, dt);
+                if (state !== 'play') return;
+            }
+            if (need) { need = false; prune() }
+            if (pending) { finish(false, pending); return }
+            me.best = Math.max(me.best || 0, me.area / (N * N) * 100);
+            const lim = MODES[save.mode][2], alive = P.filter(p => p.alive);
+            const boss = sides().find(p => p.area > N * N * .8);
+            if (boss) finish(boss.team === me.team, boss.team === me.team ? 'Захвачено больше 80% арены' : 'Соперник захватил больше 80%');
+            if (teams && !me.area) finish(false, 'Ваша команда потеряла всю территорию');
+            if (lim && time >= lim) finish(rank() === 1, 'Время вышло');
+            if ((hudT -= dt) <= 0) { hudT = .2; hud() }
+        }
+        const cv = $('cv'), g = cv.getContext('2d');
+        function draw(dt) {
+            const r = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+            if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = W * r; cv.height = H * r }
+            g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = L ? '#e6e8f2' : '#0e0b26'; g.fillRect(0, 0, W, H);
+            if (!me) return;
+            const S = Math.max(7, Math.min(W, H) / 55), k = Math.min(1, dt * 8); cam.x += (me.x - cam.x) * k; cam.y += (me.y - cam.y) * k;
+            const X = x => (x - cam.x) * S + W / 2, Y = y => (y - cam.y) * S + H / 2;
+            if (dirty && performance.now() - tOut > 50) { dirty = false; tOut = performance.now(); shapes = outline() }
+            const lands = (ox, oy, z) => { g.save(); g.translate(ox, oy); g.scale(z, z); g.lineWidth = .45; g.lineJoin = 'round'; seams.forEach((p, i) => { if (p) { g.fillStyle = dk(TC[i]); g.fill(p) } }); shapes.forEach((p, i) => { if (p) { g.fillStyle = dk(TC[i]); g.strokeStyle = TC[i]; g.fill(p, 'nonzero'); if (z > 5 && !teams) { if (!tex) { const t = document.createElement('canvas'); t.width = t.height = 32; const q = t.getContext('2d'); q.fillStyle = '#ffffff14'; q.fillRect(0, 0, 8, 8); tex = g.createPattern(t, 'repeat'); tex && tex.setTransform(new DOMMatrix().scale(1 / 12)) } if (tex) { g.fillStyle = tex; g.fill(p, 'nonzero') } } g.strokeStyle = L ? '#0002' : '#0008'; g.lineWidth = 1; g.stroke(p); g.strokeStyle = TC[i]; g.lineWidth = .4; g.stroke(p) } }); g.restore() };
+            lands(X(0), Y(0), S);
+            g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(X(0), Y(0), N * S, N * S); g.clip('evenodd'); g.strokeStyle = '#ff304088'; g.lineWidth = 2; g.beginPath();
+            const o = ((X(0) + Y(0)) % 18 + 18) % 18; for (let i = o - 18; i < W + H; i += 18) { g.moveTo(i, 0); g.lineTo(i - H, H) } g.stroke(); g.restore();
+            g.strokeStyle = '#ff3040'; g.lineWidth = 5; g.strokeRect(X(0), Y(0), N * S, N * S);
+            g.textAlign = 'center'; g.font = 'bold 12px system-ui'; g.lineCap = g.lineJoin = 'round';
+            for (const p of P) if (p.alive) {
+                if (p.pts.length) { g.globalAlpha = .65; g.strokeStyle = p.color; g.lineWidth = S * 1.3; g.beginPath(); const t = [...p.pts, [p.x, p.y]]; g.moveTo(X(t[0][0]), Y(t[0][1])); for (let i = 1; i < t.length - 1; i++)g.quadraticCurveTo(X(t[i][0]), Y(t[i][1]), X((t[i][0] + t[i + 1][0]) / 2), Y((t[i][1] + t[i + 1][1]) / 2)); g.lineTo(X(p.x), Y(p.y)); g.stroke(); g.globalAlpha = 1; g.strokeStyle = p === me && Economy.active('trail')?.c[0] || '#fffc'; g.lineWidth = p === me && Economy.active('trail') ? 4 : 2; g.stroke(); g.globalAlpha = 1 }
+                g.shadowColor = p.color; g.shadowBlur = teams || coarse ? 0 : 18; g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 2;
+                g.beginPath(); g.arc(X(p.x), Y(p.y), S * 1.3, 0, 7); g.fill(); g.stroke(); g.shadowBlur = 0;
+                if (p === me) {
+                    const k = Economy.active('skin'), o = Economy.active('look');
+                    if (k) skinArt(g, X(p.x), Y(p.y), S * 1.3, k, time);
+                    if (o) { g.strokeStyle = o.c[0]; g.lineWidth = 3; g.beginPath(); g.arc(X(p.x), Y(p.y), S * 1.55, 0, 7); g.stroke() }
+                } else if (p.skin) {
+                    skinArt(g, X(p.x), Y(p.y), S * 1.3, p.skin, time + p.id * .37);
+                }
+                if (p.dash > 0) for (let i = 1; i < 5; i++) { g.globalAlpha = .5 - i * .1; g.fillStyle = p === me && Economy.active('dash')?.c[0] || INK; g.beginPath(); g.arc(X(p.x - Math.cos(p.a) * i * 1.4), Y(p.y - Math.sin(p.a) * i * 1.4), S * (1.2 - i * .18), 0, 7); g.fill() } g.globalAlpha = 1;
+                if (p.shield > 0) { g.strokeStyle = L ? '#06798c' : '#8ff'; g.lineWidth = 3; g.beginPath(); g.arc(X(p.x), Y(p.y), S * (2.3 + Math.sin(time * 9) * .3), 0, 7); g.stroke() }
+                g.fillStyle = INK; if (!teams || p === me) g.fillText(p.name, X(p.x), Y(p.y) - S * 2)
+            }
+            parts = parts.filter(q => q.l > 0);
+            for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt * 1.5; g.globalAlpha = Math.max(0, q.l); g.fillStyle = q.c; g.beginPath(); g.arc(X(q.x), Y(q.y), 3, 0, 7); g.fill() }
+            g.globalAlpha = 1;
+            const [mX, mY, m] = mapBox(W, H, big ? Math.min(W, H) * .75 : save.msize), u = m / N; mini = [mX, mY, m];
+            g.globalAlpha = joy && !joy.m && jp.x > mX - save.size && jp.x < mX + m + save.size && jp.y > mY - save.size && jp.y < mY + m + save.size ? .3 : 1; g.fillStyle = L ? '#fffd' : '#000c'; g.fillRect(mX, mY, m, m); lands(mX, mY, u); g.strokeStyle = '#ff3040'; g.lineWidth = 2; g.strokeRect(mX, mY, m, m);
+            if (me.alive) { g.fillStyle = me.color; g.strokeStyle = '#fff'; g.beginPath(); g.arc(mX + me.x * u, mY + me.y * u, big ? 7 : 4.5, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(mX + me.x * u, mY + me.y * u, (big ? 11 : 7) + Math.sin(time * 5) * 2, 0, 7); g.stroke() }
+            pad(H, dt); abilities();
+        }
+        function mapBox(W, H, z) { const m = Math.min(z, W * .5, H * .75), p = big ? 'br' : save.mpos; return [p[1] === 'l' ? 10 : W - m - 10, p[0] === 't' ? 100 : H - m - 16, m] }
+        function outline() {
+            const V = N + 1, E = P.map(() => new Map());
+            seams = [];
+            const add = (m, a, b) => { const l = m.get(a); l ? l.push(b) : m.set(a, [b]) };
+            for (let y = 0; y < N; y++)for (let x = 0; x < N; x++) {
+                const o = own[y * N + x]; if (!o) continue;
+                if ([x && own[y * N + x - 1], x < N - 1 && own[y * N + x + 1], y && own[(y - 1) * N + x], y < N - 1 && own[(y + 1) * N + x]].some(n => n && n !== o)) (seams[o - 1] || (seams[o - 1] = new Path2D())).rect(x - .2, y - .2, 1.4, 1.4);
+                const m = E[o - 1], a = y * V + x, b = a + 1, c = b + V, d = a + V;
+                if (!y || own[(y - 1) * N + x] !== o) add(m, a, b); if (x === N - 1 || own[y * N + x + 1] !== o) add(m, b, c);
+                if (y === N - 1 || own[(y + 1) * N + x] !== o) add(m, c, d); if (!x || own[y * N + x - 1] !== o) add(m, d, a)
+            }
+            return E.map(m => {
+                if (!m.size) return null; const path = new Path2D();
+                for (const s of m.keys()) while (m.get(s).length) {
+                    let v = s, l = []; do { const n = m.get(v).pop(); l.push([(v % V + n % V) / 2, ((v / V | 0) + (n / V | 0)) / 2]); v = n } while (v !== s && m.get(v)?.length);
+                    for (let k = 0; k < 4; k++)l = l.map((p, i) => { const a = l[(i + l.length - 1) % l.length], b = l[(i + 1) % l.length]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4] });
+                    l.forEach((p, i) => i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])); path.closePath()
+                }
+                return path
+            });
+        }
+        const base = H => ({ R: save.size, x: 20 + save.size, y: H - 24 - save.size });
+        function ring(x, y, r, fill) { g.beginPath(); g.arc(x, y, r, 0, 7); fill ? g.fill() : g.stroke() }
+        function pad(H, dt) {
+            const preview = $('cfg').classList.contains('show'), on = state === 'play', k = save.ctl; g.strokeStyle = g.fillStyle = INK; g.lineWidth = 2;
+            if ((k === 'joy' || k === 'fixed') && save.vis) {
+                const fix = k === 'fixed'; fade = Math.max(0, Math.min(1, fade + ((joy && !joy.m && on) ? dt : -dt) * 8));
+                const a = preview ? 1 : fix && on ? Math.max(fade, .6) : fade;
+                if (a) {
+                    const R = save.size, b = fix ? base(H) : preview ? { x: innerWidth / 2, y: H * .75 } : jp, dx = joy ? jp.dx : 0, dy = joy ? jp.dy : 0;
+                    g.globalAlpha = a * save.alpha / 100 * .6; if (!save.ring) { g.globalAlpha *= .4; ring(b.x, b.y, R, true); g.globalAlpha = a * save.alpha / 100 } ring(b.x, b.y, R);
+                    g.globalAlpha = a * save.alpha2 / 100; ring(b.x + dx, b.y + dy, R * .4, true)
+                }
+            } else if (k === 'keys' && (on || preview) && (coarse || preview)) { const { R, x, y } = base(H); g.globalAlpha = save.alpha / 100; ring(x, y, R); g.font = `${R * .4}px system-ui`; g.textBaseline = 'middle';['▶', '▼', '◀', '▲'].forEach((t, i) => g.fillText(t, x + D[i][0] * R * .65, y + D[i][1] * R * .65)); g.textBaseline = 'alphabetic' }
+            g.globalAlpha = 1;
+        }
+        const AB = [['b1', 'Рывок', 'dash', 'cd1', 1.2, 6], ['b2', 'Щит', 'shield', 'cd2', 3, 15]];
+        function ability(i) {
+            const [, , k, cd, dur, wait] = AB[i];
+            if (state !== 'play' || !me.alive || me[cd] > 0) return;
+            me[k] = dur; me[cd] = wait; beep(i ? 520 : 220, .3, i ? 'sine' : 'sawtooth');
+            if (save.vib && navigator.vibrate) navigator.vibrate(i ? [30, 40, 30] : 40);
+        }
+        function abilities() {
+            AB.forEach(([id, name, k, cd]) => {
+                const t = me[k] > 0 ? name + ' ' + me[k].toFixed(1) : me[cd] > 0 ? Math.ceil(me[cd]) + ' с' : name, b = $(id);
+                if (b.textContent !== t) { b.textContent = t; b.style.filter = me[cd] > 0 && me[k] <= 0 ? 'brightness(.5)' : '' }
+            });
+        }
+        let last = 0, joy = null;
+        function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (state === 'play') update(dt); draw(dt); requestAnimationFrame(loop) }
+        const KEYS = { ArrowRight: 0, KeyD: 0, ArrowDown: 1, KeyS: 1, ArrowLeft: 2, KeyA: 2, ArrowUp: 3, KeyW: 3 };
+        const held = new Set();
+        function steer(a) { if (state === 'play' && Math.cos(a - me.a) > -.94) me.aim = a }
+        function keys() { let x = 0, y = 0; for (const k of held) { x += D[KEYS[k]][0]; y += D[KEYS[k]][1] } if (x || y) steer(Math.atan2(y, x)) }
+        const SL = [['size', 'Размер джойстика (макс. радиус)', 30, 110], ['dead', 'Мин. радиус срабатывания, %', 5, 50], ['alpha', 'Прозрачность внешнего круга', 10, 100], ['alpha2', 'Прозрачность внутреннего круга', 10, 100], ['sens', 'Чувствительность', 1, 10], ['smooth', 'Плавность поворота', 0, 10], ['bsize', 'Размер кнопок способностей', 52, 100], ['balpha', 'Прозрачность кнопок', 30, 100], ['dh', 'Высота кнопки Рывок, %', 0, 75], ['sh', 'Высота кнопки Щит, %', 0, 75]];
+        const TG = [['ctl', 'Способ', { joy: 'плавающий джойстик', fixed: 'фиксированный джойстик', swipe: 'свайпы', keys: 'кнопки' }], ['vis', 'Видимый джойстик', { true: 'да', false: 'нет' }], ['ring', 'Стиль', { false: 'круг', true: 'кольцо' }], ['follow', 'Центр следует за пальцем', { true: 'да', false: 'нет' }], ['mouse', 'Управление мышью', { true: 'да', false: 'нет' }], ['dside', 'Рывок', { right: 'справа', left: 'слева' }], ['sside', 'Щит', { right: 'справа', left: 'слева' }], ['vib', 'Вибрация', { true: 'да', false: 'нет' }]];
+        let snap = {};
+        const QUESTS = {
+            daily: [['k', 5, 50, 'Уничтожьте 5 соперников'], ['c', 10, 40, 'Сделайте 10 захватов'], ['m', 3, 30, 'Сыграйте 3 матча']],
+            long: [['k', 100, 500, 'Уничтожьте 100 соперников'], ['c', 500, 500, 'Сделайте 500 захватов'], ['w', 10, 400, 'Победите 10 раз']],
+            ach: [['k', 1, 20, 'Первая кровь'], ['pct', 10, 50, 'Захватите 10% арены'], ['pct', 30, 150, 'Захватите 30% арены'], ['w', 1, 100, 'Первая победа']]
+        };
+        function prog() {
+            const h = save.prog || (save.prog = { matches: 0, wins: 0, kills: 0, history: [], claimed: {} });
+            h.total = h.total || { m: h.matches, w: h.wins, k: h.kills }; h.coins = h.coins || 0;
+            const n = dayNo(); if (h.day && h.day.n === undefined) h.day.n = n; if (!h.day || n > h.day.n) h.day = { n, s: {}, got: {} };
+            return h;
+        }
+        function ev(key, n = 1, max) {
+            const h = prog();
+            for (const s of [h.total, h.day.s]) s[key] = max ? Math.max(s[key] || 0, n) : (s[key] || 0) + n;
+            for (const g in QUESTS) QUESTS[g].forEach(([k, need, coins, name], i) => {
+                const day = g === 'daily', got = day ? h.day.got : h.claimed, id = g + i;
+                if (!got[id] && ((day ? h.day.s : h.total)[k] || 0) >= need) { got[id] = 1; Economy.data(); h.coins += coins; h.earned += coins; $('toast').textContent = `✔ ${name}: +${coins} монет`; setTimeout(() => $('toast').textContent = '', 2500) }
+            });
+            store();
+        }
+        function quests() {
+            const h = prog();
+            $('ql').innerHTML = `<h2>Монеты: ${h.coins}</h2>` + Object.entries({ daily: 'Сегодня', long: 'Долгие', ach: 'Достижения' }).map(([g, t]) => `<h3>${t}</h3>` + QUESTS[g].map(([k, need, c, name], i) => { const day = g === 'daily', v = (day ? h.day.s : h.total)[k] || 0; return `<div>${(day ? h.day.got : h.claimed)[g + i] ? '✔' : '○'} ${name}: ${Math.min(need, Math.floor(v))}/${need} (+${c})</div>` }).join('')).join('') + '<h3>История</h3>' + h.history.slice(0, 10).map(x => `<div>${new Date(x.at).toLocaleDateString('ru')} ${x.m}: ${x.p}%, место ${x.place}</div>`).join('');
+            $('quests').classList.add('show');
+        }
+        $('gear').onclick = $('gear2').onclick = () => cfg(true); $('qb').onclick = quests; $('qx').onclick = () => $('quests').classList.remove('show');
+        function pause() { held.clear(); joy = null; if (state === 'play') { state = 'pause'; $('et').textContent = 'Пауза'; $('es').textContent = ''; show() } else if (state === 'pause') { state = 'play'; show() } }
+        addEventListener('keydown', e => { if (e.code === 'Escape') { if ($('cfg').classList.contains('show')) { Object.assign(save, snap); $('cfg').classList.remove('show'); $('end').style.visibility = ''; place() } else pause() } else if (state === 'play' && e.code in KEYS) { held.add(e.code); keys(); e.preventDefault() } });
+        addEventListener('keyup', e => { if (held.delete(e.code) && state === 'play') keys() });
+        function drag(e) {
+            const x = e.clientX, y = e.clientY, k = save.ctl;
+            if (e.pointerType === 'mouse') { if (save.mouse) steer(Math.atan2(y - innerHeight / 2, x - innerWidth / 2)); return }
+            if (k === 'swipe') {
+                const dx = x - joy.x, dy = y - joy.y;
+                if (Math.hypot(dx, dy) > 34 - save.sens * 2.5) { steer(Math.atan2(dy, dx)); joy.x = x; joy.y = y } return
+            }
+            const b = k === 'joy' ? jp : base(innerHeight), R = save.size;
+            let dx = x - b.x, dy = y - b.y; const l = Math.hypot(dx, dy);
+            if (l > R) { if (k === 'joy' && save.follow) { jp.x += dx * (1 - R / l); jp.y += dy * (1 - R / l) } dx *= R / l; dy *= R / l }
+            jp.dx = dx; jp.dy = dy;
+            if (Math.min(l, R) > R * save.dead / 100 * (1.5 - save.sens * .1)) steer(k === 'keys' ? Math.round(Math.atan2(dy, dx) / 1.5708) * 1.5708 : Math.atan2(dy, dx));
+        }
+        cv.onpointerdown = e => {
+            if (state !== 'play' || (joy && !e.isPrimary)) return;
+            e.preventDefault(); try { cv.setPointerCapture(e.pointerId) } catch (_) { }
+
+            joy = { t0: performance.now(), sx: e.clientX, sy: e.clientY, m: e.pointerType === 'mouse', id: e.pointerId, x: e.clientX, y: e.clientY };
+            jp.x = e.clientX; jp.y = e.clientY; jp.dx = jp.dy = 0;
+            if (save.ctl === 'keys' || save.ctl === 'fixed' || e.pointerType === 'mouse') drag(e);
+        };
+        cv.onpointermove = e => { if (joy && e.pointerId === joy.id && state === 'play') drag(e) };
+        const release = e => {
+            if (!joy || e.pointerId !== joy.id) return; const [x, y, m] = mini;
+            if (e.type === 'pointerup' && save.mtap && performance.now() - joy.t0 < 250 && Math.hypot(e.clientX - joy.sx, e.clientY - joy.sy) < 10 && e.clientX > x && e.clientX < x + m && e.clientY > y && e.clientY < y + m) big = !big; joy = null
+        };
+        addEventListener('pointerup', release); addEventListener('pointercancel', release); cv.onlostpointercapture = release;
+        addEventListener('orientationchange', () => joy = null); addEventListener('resize', () => { joy = null; show() });
+        cv.oncontextmenu = e => e.preventDefault();
+        AB.forEach(([id], i) => $(id).onpointerdown = e => { e.preventDefault(); ability(i) });
+        addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'KeyE') { if (state === 'play') { e.preventDefault(); ability(e.code === 'KeyE' ? 1 : 0) } } });
+        addEventListener('blur', () => { held.clear(); joy = null });
+        document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause() });
+        function menu() {
+            $('ino').onclick = () => $('info').classList.remove('show');
+            $('levels').innerHTML = ''; LEVELS.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t; b.className = i === save.level ? 'on' : ''; b.onclick = () => { save.name = $('name').value; save.level = i; store(); menu() }; $('levels').append(b) });
+            $('shopb').textContent = '🛒 Магазин · 🪙 ' + Economy.data().coins;
+            $('name').value = save.name;
+            $('colors').innerHTML = ''; COL.slice(0, 8).forEach((c, i) => { const b = document.createElement('button'); b.className = 'c' + (i === save.color ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', 'Цвет ' + (i + 1)); b.onclick = () => { save.name = $('name').value; save.color = i; store(); menu() }; $('colors').append(b) });
+            $('modes').innerHTML = ''; for (const id in MODES) {
+                const b = document.createElement('button'); b.textContent = MODES[id][0]; b.className = id === save.mode ? 'on' : ''; b.onclick = () => {
+                    $('it').textContent = MODES[id][0]; $('id').textContent = MODES[id][3]; $('info').classList.add('show');
+                    $('iok').onclick = () => { save.name = $('name').value; save.mode = id; store(); menu(); $('info').classList.remove('show') }
+                }; $('modes').append(b)
+            }
+            $('snd').textContent = save.sound ? 'Звук включён' : 'Звук выключен';
+            const h = save.prog;
+            $('rec').innerHTML = (h ? `Матчей ${h.matches} · побед ${h.wins} · уничтожено ${h.kills}<br>` + h.history.slice(0, 5).map(x => `${new Date(x.at).toLocaleDateString('ru')} ${x.m}: ${x.p}%, место ${x.place}`).join('<br>') + '<br><br>' : '') + (save.rec.length ? '<b>Ваши рекорды</b><br>' + save.rec.map(r => `${r.p}%, уничтожено ${r.k}, ${r.m}`).join('<br>') : 'Рекордов пока нет');
+        }
+        $('play').onclick = $('again').onclick = start;
+        $('snd').onclick = () => { save.name = $('name').value; save.sound = !save.sound; store(); menu() };
+        $('pb').onclick = $('resume').onclick = pause;
+        $('back').onclick = () => { state = 'menu'; menu(); show() };
+        // ── Темы ──
+        const sys = matchMedia('(prefers-color-scheme: light)');
+        function theme() { L = save.theme === 'light' || (save.theme !== 'dark' && sys.matches); INK = L ? '#1d1940' : '#fff'; document.documentElement.dataset.theme = L ? 'light' : 'dark' }
+        // Safari на некоторых версиях iOS использует старый API MediaQueryList.
+        // Не допускаем остановки всего скрипта до привязки кнопок меню.
+        if (sys && typeof sys.addEventListener === 'function') sys.addEventListener('change', theme);
+        else if (sys && typeof sys.addListener === 'function') sys.addListener(theme);
+        // ── Экономика (отдельно от графики; позже переносится на сервер) ──
+        const PRICE = [500, 1000, 3000, 7000], RAR = [['Обычный', '#9aa4b8'], ['Редкий', '#3fa9ff'], ['Эпический', '#b56cff'], ['Легендарный', '#ffb020']];
+        const CATS = { skin: 'Скины', look: 'Оформление', trail: 'След', dash: 'Рывок', kill: 'Уничтожение' };
+        const ITEMS = [['Неоновый синий', 0, '#8ff', '#06f', 'ring'], ['Огненный', 1, '#ff0', '#f30', 'flame'], ['Ледяной', 0, '#fff', '#6cf', 'facet'], ['Фиолетовый', 0, '#d9f', '#60c', 'orbit'], ['Золотой', 2, '#fff6b0', '#c80', 'ring'], ['Радужный', 2, '#fff', '#f0f', 'rainbow'], ['Кибернетический', 1, '#0f8', '#033', 'grid'], ['Космический', 2, '#64c', '#000', 'stars'], ['Электрический', 1, '#ff8', '#06c', 'bolt'], ['Тёмный', 0, '#555', '#000', 'orbit'], ['Изумрудный', 1, '#8fb', '#064', 'facet'], ['Голографический', 2, '#aff', '#f9f', 'grid'], ['Плазменный', 2, '#f9f', '#508', 'flame'], ['Кристаллический', 1, '#eff', '#38a', 'facet'], ['Легендарный', 3, '#fff', '#fa0', 'crown']].map((a, i) => ({ id: 's' + i, cat: 'skin', name: a[0], r: a[1], c: [a[2], a[3]], fx: a[4] }))
+            .concat([['look', 'Золотая обводка', 1, '#ffd23f'], ['look', 'Бирюзовая обводка', 0, '#30e0d0'], ['trail', 'Золотой след', 1, '#ffd23f'], ['trail', 'Чёрный след', 0, '#111'], ['dash', 'Огненный рывок', 1, '#ff6a20'], ['dash', 'Ледяной рывок', 0, '#6cf'], ['kill', 'Золотой взрыв', 2, '#ffd23f'], ['kill', 'Изумрудный взрыв', 1, '#3f9']].map((a, i) => ({ id: 'x' + i, cat: a[0], name: a[1], r: a[2], c: [a[3], a[3]] })));
+        const Economy = {
+            data() { const h = prog(); h.own = h.own || []; h.fav = h.fav || []; if (h.earned === undefined) { h.earned = h.coins + (h.buys || []).reduce((a, b) => a + b.cost, 0); h.best = Math.max(0, ...save.rec.map(r => r.p), ...h.history.map(r => r.p)) } h.eq = h.eq || {}; h.buys = h.buys || []; return h },
+            add(n) { if (!(n > 0)) return; const h = this.data(); h.coins += n; h.earned += n; store() },
+            buy(id) {
+                const h = this.data(), it = ITEMS.find(i => i.id === id); if (!it || h.own.includes(id)) return false; const cost = PRICE[it.r]; if (h.coins < cost) return false;
+                h.coins -= cost; h.own.push(id); h.buys.push({ id, cost, at: Date.now() }); store(); return true
+            },
+            use(id) { const h = this.data(), it = ITEMS.find(i => i.id === id); if (it && h.own.includes(id)) { h.eq[it.cat] = h.eq[it.cat] === id ? null : id; store() } },
+            active(cat) { return ITEMS.find(i => i.id === save.prog?.eq?.[cat]) }
+        };
+        function reward(win) { const n = (time >= 20 ? 30 : 0) + (win ? 100 : 0) + Math.floor(me.best / 5) * 10 + me.kills * 15; Economy.add(n); return n }
+        function skinArt(q, x, y, r, it, t) {
+            const [a, b] = it.c, gr = q.createRadialGradient(x - r * .3, y - r * .3, r * .1, x, y, r); gr.addColorStop(0, it.fx === 'rainbow' ? `hsl(${t * 90 % 360},90%,75%)` : a); gr.addColorStop(1, it.fx === 'rainbow' ? `hsl(${(t * 90 + 150) % 360},90%,45%)` : b);
+            q.fillStyle = gr; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); q.strokeStyle = a; q.fillStyle = a; q.lineWidth = Math.max(1, r * .12);
+            const dot = (an, d, s) => { q.beginPath(); q.arc(x + Math.cos(an) * d, y + Math.sin(an) * d, s, 0, 7); q.fill() }, poly = (n, R, rot, odd = R) => { q.beginPath(); for (let i = 0; i <= n; i++) { const an = rot + i * 6.283 / n, d = i % 2 ? odd : R; q.lineTo(x + Math.cos(an) * d, y + Math.sin(an) * d) } q.stroke() };
+            const f = it.fx;
+            if (f === 'ring') poly(24, r * (1.25 + Math.sin(t * 4) * .08), 0);
+            if (f === 'flame') poly(16, r * 1.55, t * 3, r * 1.05);
+            if (f === 'facet') { poly(6, r * .95, t); poly(3, r * .95, t) }
+            if (f === 'orbit') for (let i = 0; i < 2; i++)dot(t * 3 + i * 3.14, r * 1.45, r * .2);
+            if (f === 'grid') for (const d of [-.4, 0, .4]) { q.beginPath(); q.moveTo(x - r * .8, y + d * r); q.lineTo(x + r * .8, y + d * r); q.stroke() }
+            if (f === 'stars') for (let i = 0; i < 6; i++)dot(i * 2.4 + t, r * (.25 + i * .12), r * .09);
+            if (f === 'bolt') poly(10, r * 1.4, -t * 8, r * .6);
+            if (f === 'crown') { poly(10, r * 1.6, t, r * 1.1); poly(5, r * .7, -t * 2) }
+        }
+        // ── Магазин ──
+        let tab = 'skin', pick = null, note = '';
+        // ── Настройки: вкладки, предпросмотр, расстановка кнопок ──
+        let ct = 0, editing = false, sure = false;
+        const TABS = ['Джойстик', 'Чувствительность', 'Кнопки и карта', 'Дополнительно', 'Тема'];
+        const PAGE = [['ctl', 'vis', 'ring', 'size', 'alpha', 'alpha2'], ['sens', 'smooth', 'dead', 'follow', 'mouse'], ['bsize', 'balpha', 'dside', 'dh', 'sside', 'sh', 'mpos', 'msize', 'mtap'], ['vib'], ['theme']];
+        const HINT = { dead: 'Насколько надо сдвинуть палец, чтобы персонаж повернул', smooth: 'Больше значение — мягче поворот', sens: 'Больше значение — меньше нужен сдвиг пальца', follow: 'Джойстик подтягивается за пальцем при дальнем свайпе', mtap: 'Короткое касание карты увеличивает её' };
+        TG.push(['theme', 'Тема', { auto: 'как в системе', dark: 'тёмная', light: 'светлая' }], ['mpos', 'Мини-карта', { br: 'снизу справа', bl: 'снизу слева', tr: 'сверху справа', tl: 'сверху слева' }], ['mtap', 'Увеличение карты касанием', { true: 'да', false: 'нет' }]);
+        SL.push(['msize', 'Размер мини-карты', 90, 220]);
+        function preview() {
+            const c = $('pv'); if (!c) return; const W = innerWidth, H = innerHeight, k = Math.min(280 / W, 190 / H), q = c.getContext('2d'); c.width = W * k; c.height = H * k; q.scale(k, k);
+            const o = (x, y, r, a, fill) => { q.globalAlpha = a; q.beginPath(); q.arc(x, y, r, 0, 7); q.strokeStyle = q.fillStyle = INK; q.lineWidth = 2 / k; fill ? q.fill() : q.stroke() };
+            const x = W * .3, y = H * .7, R = save.size;
+            if (save.vis) { if (!save.ring) o(x, y, R, save.alpha / 300, true); o(x, y, R, save.alpha / 100); o(x + R * .5, y - R * .3, R * .4, save.alpha2 / 100, true) }
+            for (const id of ['b1', 'b2']) { const r = $(id).getBoundingClientRect(); o(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, save.balpha / 100, true); q.globalAlpha = 1; q.fillStyle = L ? '#fff' : '#141033'; q.font = 'bold 24px system-ui'; q.textAlign = 'center'; q.fillText(id === 'b1' ? 'D' : 'S', r.x + r.width / 2, r.y + r.height / 2 + 8) }
+            const [mx, my, m] = mapBox(W, H, save.msize); q.globalAlpha = 1; q.strokeStyle = '#ff3040'; q.strokeRect(mx, my, m, m);
+        }
+        function cfg(open) {
+            const o = $('cfg');
+            if (open) { snap = { ...save }; sure = false; o.classList.add('show'); $('end').style.visibility = 'hidden' }
+            const f = $('cf'); f.innerHTML = '<h2>Настройки</h2><div class="row" id="tabs"></div><canvas id="pv"></canvas>';
+            const btn = (t, fn, cls, to = f) => { const b = document.createElement('button'); b.textContent = t; b.className = cls || ''; b.onclick = fn; to.append(b) };
+            TABS.forEach((t, i) => btn(t, () => { ct = i; sure = false; cfg() }, i === ct ? 'on' : '', $('tabs')));
+            const change = k => { if (k === 'dside' || k === 'dh') save.p1 = null; if (k === 'sside' || k === 'sh') save.p2 = null; theme(); place(); preview() };
+            for (const key of PAGE[ct]) {
+                const t = TG.find(x => x[0] === key);
+                if (t) { const [k, n, v] = t; btn(`${n}: ${v[save[k]]}`, () => { const l = Object.keys(v), x = l[(l.indexOf(String(save[k])) + 1) % l.length]; save[k] = x === 'true' ? true : x === 'false' ? false : x; change(k); cfg() }) }
+                else { const [k, n, a, b] = SL.find(x => x[0] === key), l = document.createElement('label'); l.innerHTML = `${n}: <b>${save[k]}</b><input type="range" min="${a}" max="${b}" value="${save[k]}">`; const i = l.querySelector('input'); i.oninput = () => { save[k] = +i.value; l.querySelector('b').textContent = i.value; change(k) }; f.append(l) }
+                if (HINT[key]) f.insertAdjacentHTML('beforeend', `<small>${HINT[key]}</small>`);
+            }
+            if (ct === 2) { btn('✋ Переместить кнопки пальцем', () => edit(true)); btn('Стандартное расположение', () => { for (const k of ['p1', 'p2', 'dside', 'dh', 'sside', 'sh', 'bsize']) save[k] = DEF[k] ?? null; cfg() }) }
+            const done = () => { o.classList.remove('show'); $('end').style.visibility = ''; place() };
+            btn('Сохранить', () => { store(); done() }, 'on');
+            btn(sure ? 'Нажмите ещё раз для сброса' : 'Сбросить всё по умолчанию', () => { if (sure) for (const k of [...PAGE.flat(), 'p1', 'p2']) save[k] = DEF[k] ?? null; sure = !sure; theme(); cfg() });
+            btn('Закрыть без сохранения', () => { Object.assign(save, snap); theme(); done() });
+            place(); preview();
+        }
+        function edit(on) { editing = on; $('edit').hidden = !on; $('cfg').classList.toggle('show', !on); $('ab').classList.toggle('edit', on); if (on) { $('ab').hidden = false } else cfg() }
+        ['b1', 'b2'].forEach((id, i) => {
+            const b = $(id); b.addEventListener('pointerdown', e => { if (editing) b.setPointerCapture(e.pointerId) });
+            b.addEventListener('pointermove', e => { if (editing && b.hasPointerCapture(e.pointerId)) { save['p' + (i + 1)] = [e.clientX / innerWidth, e.clientY / innerHeight]; place() } })
+        });
+        $('ex').onclick = () => edit(false); $('shopb').onclick = () => { pick = null; note = ''; shop() };
+        theme();
+        // ── Магазин: сетка, избранное, окно предмета ──
+        function mk(to, t, fn, cls) { const b = document.createElement('button'); b.textContent = t; b.className = cls || ''; b.onclick = fn; $(to).append(b); return b }
+        const FXD = { ring: 'пульсирующее кольцо', flame: 'вращающиеся языки пламени', facet: 'кристальные грани', orbit: 'два спутника на орбите', rainbow: 'переливы всех цветов', grid: 'линии микросхемы', stars: 'спираль из звёзд', bolt: 'электрические разряды', crown: 'корона и двойное свечение' };
+        const about = it => (it.cat === 'skin' ? 'Скин персонажа: ' + FXD[it.fx] : { look: 'Дополнительная обводка персонажа', trail: 'Другой цвет середины следа', dash: 'Цвет шлейфа во время рывка', kill: 'Цвет взрыва при уничтожении соперника' }[it.cat]) + '. Только внешний вид, без преимуществ.';
+        function thumb(q, it) {
+            if (it.cat === 'skin') return skinArt(q, 48, 48, 26, it, 1);
+            q.strokeStyle = it.c[0]; q.lineWidth = 12; q.lineCap = 'round'; q.beginPath();
+            if (it.cat === 'look') q.arc(48, 48, 28, 0, 7); else if (it.cat === 'kill') for (let i = 0; i < 8; i++) { q.moveTo(48, 48); q.lineTo(48 + Math.cos(i * .785) * 34, 48 + Math.sin(i * .785) * 34) } else { q.moveTo(14, 70); q.quadraticCurveTo(40, 10, 82, 34) } q.stroke();
+        }
+        function shop() {
+            const h = Economy.data(); $('shop').classList.add('show');
+            $('sb').innerHTML = `<h2>Магазин</h2><b>🪙 ${h.coins}</b><div class="row" id="st"></div><div id="sg"></div>`;
+            for (const [k, t] of Object.entries({ ...CATS, mine: 'Мои скины', fav: '★ Избранное' })) mk('st', t, () => { tab = k; shop() }, k === tab ? 'on' : '');
+            const list = ITEMS.filter(i => tab === 'mine' ? h.own.includes(i.id) : tab === 'fav' ? h.fav.includes(i.id) : i.cat === tab);
+            for (const it of list) {
+                const has = h.own.includes(it.id), card = mk('sg', '', () => view(it), 'card'), c = document.createElement('canvas'); c.width = c.height = 96; thumb(c.getContext('2d'), it);
+                card.append(c); card.insertAdjacentHTML('beforeend', `<b>${h.fav.includes(it.id) ? '★ ' : ''}${it.name}</b><span class="rar" style="color:${RAR[it.r][1]}">${RAR[it.r][0]}</span><span>${has ? (h.eq[it.cat] === it.id ? '✔ Используется' : 'Куплено') : '🪙 ' + PRICE[it.r]}</span>`); card.style.borderColor = RAR[it.r][1];
+            }
+            if (!list.length) $('sg').textContent = 'Здесь пока пусто';
+            mk('sg', 'Закрыть', () => { $('shop').classList.remove('show'); menu() });
+        }
+        function scene(q, it, t) {
+            q.clearRect(0, 0, 280, 180); q.fillStyle = '#ff4f8155'; q.strokeStyle = '#ff4f81'; q.lineWidth = 3; q.beginPath(); q.arc(60, 100, 45, 0, 7); q.fill(); q.stroke();
+            const x = 190 + Math.sin(t * 2) * 30, y = 80;
+            q.lineCap = 'round'; q.strokeStyle = '#ff4f81'; q.lineWidth = 18; q.beginPath(); q.moveTo(90, 100); q.quadraticCurveTo(130, 80, x, y); q.stroke();
+            q.strokeStyle = it.cat === 'trail' ? it.c[0] : '#fffc'; q.lineWidth = it.cat === 'trail' ? 6 : 2; q.stroke();
+            if (it.cat === 'dash') for (let i = 4; i > 0; i--) { q.globalAlpha = .7 - i * .13; q.fillStyle = it.c[0]; q.beginPath(); q.arc(x - i * 17, y, 17 - i * 2, 0, 7); q.fill() }
+            q.globalAlpha = 1; q.fillStyle = '#ff4f81'; q.beginPath(); q.arc(x, y, 18, 0, 7); q.fill();
+            if (it.cat === 'skin') skinArt(q, x, y, 18, it, t);
+            if (it.cat === 'look') { q.strokeStyle = it.c[0]; q.lineWidth = 4; q.beginPath(); q.arc(x, y, 23, 0, 7); q.stroke() }
+            if (it.cat === 'kill') { const k = t % 1.2; q.fillStyle = it.c[0]; q.globalAlpha = Math.max(0, 1 - k); for (let i = 0; i < 20; i++) { q.beginPath(); q.arc(x + Math.cos(i * 2.4) * k * (40 + i * 3), 130 + Math.sin(i * 2.4) * k * 50, 4, 0, 7); q.fill() } q.globalAlpha = 1 }
+        }
+        function view(it) {
+            let ask = false, msg = ''; const o = $('item'); o.classList.add('show');
+            const draw = () => {
+                const h = Economy.data(), has = h.own.includes(it.id), fav = h.fav.includes(it.id);
+                $('ib').innerHTML = `<h2>${it.name}</h2><canvas id="ic" width="280" height="180"></canvas><b class="rar" style="color:${RAR[it.r][1]}">${RAR[it.r][0]}</b><div>${about(it)}</div><div>${has ? 'Уже в коллекции' : 'Цена: 🪙 ' + PRICE[it.r]} · у вас 🪙 ${h.coins}</div><div>${msg}</div>`;
+                if (has) { mk('ib', h.eq[it.cat] === it.id ? 'Снять' : 'Использовать', () => { Economy.use(it.id); draw() }, 'on'); mk('ib', fav ? '★ Убрать из избранного' : '☆ В избранное', () => { h.fav = fav ? h.fav.filter(x => x !== it.id) : [...h.fav, it.id]; store(); draw() }) }
+                else mk('ib', ask ? 'Подтвердить покупку за ' + PRICE[it.r] : 'Купить', () => { if (h.coins < PRICE[it.r]) msg = `Не хватает ${PRICE[it.r] - h.coins} монет`; else if (!ask) ask = true; else { msg = Economy.buy(it.id) ? '✨ Куплено!' : 'Не удалось купить'; ask = false } draw() }, 'on');
+                mk('ib', 'Назад', () => { o.classList.remove('show'); shop() });
+            };
+            draw();
+            (function anim(n) { if (!o.classList.contains('show')) return; const c = $('ic'); if (c) scene(c.getContext('2d'), it, n / 1000); requestAnimationFrame(anim) })(0);
+        }
+        // ── Ежедневная награда и профиль ──
+        const DAILY = [50, 75, 100, 125, 150, 200, 300];
+        const dayNo = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+        function daily() {
+            const d = Economy.data().gift || { n: 0, streak: 0 }, today = dayNo(), ready = today > d.n, streak = ready ? (today === d.n + 1 ? d.streak + 1 : 1) : d.streak;
+            return { ready, streak, sum: DAILY[Math.min(streak, 7) - 1], next: DAILY[Math.min(streak + 1, 7) - 1] };
+        }
+        function claim() { const g = daily(); if (!g.ready) return false; const h = Economy.data(); h.gift = { n: dayNo(), streak: g.streak }; Economy.add(g.sum); return true }
+        function profile() {
+            const h = Economy.data(), g = daily(), skins = h.own.filter(id => id[0] === 's').length; $('prof').classList.add('show');
+            $('pl').innerHTML = `<h2>${($('name').value || 'Игрок').replace(/</g, '&lt;')}</h2>` + [['Матчей', h.matches], ['Побед', h.wins], ['Поражений', h.matches - h.wins - (h.ties || 0)], ['Ничьих', h.ties || 0], ['Уничтожений', h.kills], ['Лучшая территория', (h.best || 0) + '%'], ['Всего заработано', '🪙 ' + h.earned], ['Куплено скинов', skins]].map(([a, b]) => `<div class="st"><span>${a}</span><b>${b}</b></div>`).join('') + `<h3>Ежедневная награда</h3><div>${g.ready ? `Сегодня (день ${g.streak}): 🪙 ${g.sum}` : `Получено. Серия: ${g.streak} дн.`}</div><small>Следующая: 🪙 ${g.next}</small>`;
+            const b = $('gift'); b.hidden = !g.ready; b.onclick = () => { claim(); profile() };
+        }
+        $('profb').onclick = profile; $('px').onclick = () => { $('prof').classList.remove('show'); menu() };
+        // другая вкладка изменила прогресс — не затираем его старой копией
+        addEventListener('storage', e => { if (e.key === 'kontur' && e.newValue) try { save.prog = JSON.parse(e.newValue).prog } catch (_) { } });
+        menu(); requestAnimationFrame(loop);
+    </script>
+</body>
+
+</html>
